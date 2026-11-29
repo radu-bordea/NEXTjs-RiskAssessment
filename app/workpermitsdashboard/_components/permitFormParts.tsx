@@ -11,9 +11,11 @@
  *  - "correct" → issued permit, Admin only  → Save Changes (full validation)
  *  - "view"    → read-only (👁)              → Back + Edit (if allowed)
  *                 + 📄 Download PDF link in the status bar (not for drafts)
+ *                 + ✅ Close out button (COMPLETED permits — anyone who can see it)
  */
 
 import Link from "next/link"
+import CloseOutButton from "./CloseOutButton"
 import { FORM_WIDTH } from "./permitFormUI"
 import { STATE_LABEL, STATE_STYLE, WORK_PERMITS_BASE, type ExistingPermit } from "./permitTypes"
 
@@ -64,13 +66,18 @@ export function PermitStatusBar({
           </span>
         )}
         {mode === "view" && permit.state !== "DRAFT" && (
-          // <a>, not <Link>: the route returns a file download
-          <a
-            href={`${WORK_PERMITS_BASE}/${permit.id}/pdf`}
-            className="ml-auto inline-flex items-center gap-1 rounded-md border border-blue-300 dark:border-blue-800 px-3 py-1.5 text-xs font-semibold text-blue-900 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40"
-          >
-            📄 Download PDF
-          </a>
+          <div className="ml-auto flex items-center gap-2">
+            {permit.state === "COMPLETED" && permit.type && (
+              <CloseOutButton permitId={permit.id} permitNo={permit.permitNo} type={permit.type} />
+            )}
+            {/* <a>, not <Link>: the route returns a file download */}
+            <a
+              href={`${WORK_PERMITS_BASE}/${permit.id}/pdf`}
+              className="inline-flex items-center gap-1 rounded-md border border-blue-300 dark:border-blue-800 px-3 py-1.5 text-xs font-semibold text-blue-900 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+            >
+              📄 Download PDF
+            </a>
+          </div>
         )}
       </div>
       {(permit.createdByName || closedAt) && (

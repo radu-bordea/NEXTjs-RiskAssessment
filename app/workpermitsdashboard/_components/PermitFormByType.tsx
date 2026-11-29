@@ -27,6 +27,7 @@ export default function PermitFormByType({
     id: permit.id,
     permitNo: permit.permitNo,
     state: permit.state,
+    type: permit.type,
     createdByName: permit.createdBy.name ?? permit.createdBy.email,
     closedOutAt: permit.closedOutAt?.toISOString() ?? null,
     closedOutByName: permit.closedOutBy ? (permit.closedOutBy.name ?? permit.closedOutBy.email) : null,

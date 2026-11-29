@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache"
 import prisma from "@/lib/prisma"
 import { canAccessRecord } from "@/lib/recordAccess"
 import { nextPermitNo, isDuplicatePermitNo } from "@/lib/workPermitNumber"
+import { emailActionFor, sendWorkPermitNotification } from "@/lib/email/workPermitNotifications"
 
 /**
  * workPermitForm — shared SERVER code for the 3 permit forms
@@ -16,9 +17,22 @@ import { nextPermitNo, isDuplicatePermitNo } from "@/lib/workPermitNumber"
  * Edit rules (client decision):
  *  - DRAFT                   → the vessel that created it + Admin / Manager
  *  - COMPLETED / CLOSED_OUT  → locked, ADMIN only (corrections)
+ *
+ * Emails (Admin + Manager): when a permit is issued and when it is closed out.
  */
 
 const DASHBOARD = "/workpermitsdashboard"
+
+/** What we read back after saving (also what the email needs) */
+const SAVED_SELECT = { id: true, permitNo: true, state: true, type: true, name: true, vessel: true } as const
+type SavedPermit = {
+  id: string
+  permitNo: string
+  state: FormPermitState
+  type: FormPermitType | "OTHER"
+  name: string
+  vessel: string
+}
 
 export type FormPermitType = "HOT_WORK" | "CONFINED_SPACE" | "WORKING_ALOFT"
 export type FormPermitState = "DRAFT" | "COMPLETED" | "CLOSED_OUT"
@@ -126,7 +140,7 @@ async function createFormWorkPermit(data: FormPermitData, user: PermitUser) {
           closedOutById: data.state === "CLOSED_OUT" ? user.id : null,
           createdById: user.id,
         },
-        select: { id: true, permitNo: true, state: true },
+        select: SAVED_SELECT,
       })
     } catch (error) {
       if (isDuplicatePermitNo(error) && attempt < 3) continue
@@ -150,7 +164,7 @@ async function updateFormWorkPermit(
   data: FormPermitData,
   user: PermitUser,
   submit: boolean
-): Promise<{ ok: true; permit: { id: string; permitNo: string; state: FormPermitState } } | { ok: false; error: string }> {
+): Promise<{ ok: true; permit: SavedPermit; previous: FormPermitState } | { ok: false; error: string }> {
   const existing = await prisma.workPermit.findUnique({
     where: { id },
     select: {
@@ -199,9 +213,9 @@ async function updateFormWorkPermit(
       closedOutAt: state === "CLOSED_OUT" ? (data.closedOutAt ?? existing.closedOutAt ?? now) : null,
       closedOutById: state === "CLOSED_OUT" ? (existing.closedOutById ?? user.id) : null,
     },
-    select: { id: true, permitNo: true, state: true },
+    select: SAVED_SELECT,
   })
-  return { ok: true, permit }
+  return { ok: true, permit, previous: existing.state }
 }
 
 // ─── Create OR update (what the actions call) ────────────────────────────────
@@ -217,16 +231,22 @@ export async function saveFormWorkPermit(
   submit: boolean
 ): Promise<SavePermitResult> {
   try {
-    let permit: { id: string; permitNo: string; state: FormPermitState }
+    let permit: SavedPermit
+    let previous: FormPermitState | null = null // null = new permit
     if (permitId) {
       const result = await updateFormWorkPermit(permitId, data, user, submit)
       if (!result.ok) return { success: false, errors: [result.error] }
       permit = result.permit
+      previous = result.previous
     } else {
       permit = await createFormWorkPermit(data, user)
     }
 
-    // Day 6: send email to Admin + Manager here when the permit is issued / closed out
+    // Email Admin + Manager when the permit is issued or closed out (never throws)
+    const action = emailActionFor(previous, permit.state)
+    if (action) {
+      await sendWorkPermitNotification({ action, permit, actorName: user.name ?? user.email })
+    }
 
     revalidatePath(DASHBOARD)
     revalidatePath(`${DASHBOARD}/${permit.id}`)

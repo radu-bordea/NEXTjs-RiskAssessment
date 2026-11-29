@@ -83,6 +83,7 @@ export type ExistingPermit<F> = {
   id: string
   permitNo: string
   state: PermitState
+  type?: PermitType
   form: Partial<F>
   createdByName?: string | null
   /** ISO string */

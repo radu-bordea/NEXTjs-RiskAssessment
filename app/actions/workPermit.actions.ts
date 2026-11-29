@@ -10,6 +10,7 @@ import {
   type ManualWorkPermitInput,
 } from "@/lib/validations/workPermit.schema"
 import { nextPermitNo, isDuplicatePermitNo } from "@/lib/workPermitNumber"
+import { sendWorkPermitNotification } from "@/lib/email/workPermitNotifications"
 
 /**
  * True only for files in OUR Vercel Blob store, in the workpermits/ folder.
@@ -50,6 +51,7 @@ async function deleteUnusedPdf(url: string) {
  *  - Source MANUAL, state CLOSED_OUT (the paper permit is already finished)
  *
  * If saving fails, the uploaded PDF is deleted again so no unused files stay in Blob.
+ * After saving: email to Admin + Manager ("Permit Uploaded (PDF)").
  */
 export async function createManualWorkPermit(input: ManualWorkPermitInput) {
   const { userId } = await auth()
@@ -94,6 +96,13 @@ export async function createManualWorkPermit(input: ManualWorkPermitInput) {
             pdfFileName: values.pdfFileName,
             createdById: userId,
           },
+        })
+
+        // Email Admin + Manager (never throws)
+        await sendWorkPermitNotification({
+          action: "Permit Uploaded (PDF)",
+          permit,
+          actorName: user.name ?? user.email,
         })
 
         revalidatePath("/workpermitsdashboard")
