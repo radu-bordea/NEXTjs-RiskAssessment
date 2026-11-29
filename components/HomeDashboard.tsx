@@ -72,8 +72,8 @@ const moduleCards = [
     icon: "📝",
     title: "Access Work Permits Portal",
     href: "/workpermitsdashboard",
-    bg: "bg-blue-400 hover:bg-blue-500",
-    text: "text-blue-950",
+    bg: "bg-blue-900 hover:bg-blue-800",
+    text: "text-white",
   },
 ];
 

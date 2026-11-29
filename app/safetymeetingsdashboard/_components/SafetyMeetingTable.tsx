@@ -345,19 +345,18 @@ export default function SafetyMeetingTable({
                         )}
 
                         {/* Download PDF — COMPLETED only */}
+                        {/* <a> (not router.push / Link): the route returns a file → downloads on the first click */}
                         {m.state === "COMPLETED" && (
                           <Button
+                            asChild
                             title="Download PDF"
                             variant="ghost"
                             size="sm"
-                            onClick={() =>
-                              router.push(
-                                `/safetymeetingsdashboard/meetings/${m.id}/pdf`,
-                              )
-                            }
                             className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer"
                           >
-                            📝
+                            <a href={`/safetymeetingsdashboard/meetings/${m.id}/pdf`}>
+                              📝
+                            </a>
                           </Button>
                         )}
 

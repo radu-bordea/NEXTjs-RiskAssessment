@@ -337,19 +337,18 @@ export default function ObservationTable({
                         )}
 
                         {/* Download PDF — COMPLETED only, all roles */}
+                        {/* <a> (not router.push / Link): the route returns a file → downloads on the first click */}
                         {o.state === "COMPLETED" && (
                           <Button
+                            asChild
                             title="Download PDF"
                             variant="ghost"
                             size="sm"
-                            onClick={() =>
-                              router.push(
-                                `/observationdashboard/observations/${o.id}/pdf`,
-                              )
-                            }
                             className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-800 cursor-pointer"
                           >
-                            📝
+                            <a href={`/observationdashboard/observations/${o.id}/pdf`}>
+                              📝
+                            </a>
                           </Button>
                         )}
 

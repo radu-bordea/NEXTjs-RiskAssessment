@@ -21,7 +21,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { toast } from "sonner";
 import { createDraftFromTemplate } from "@/app/actions/risk.actions";
-import { title } from "process";
 
 import {
   Dialog,
@@ -63,6 +62,14 @@ const CATEGORIES = [
   "SECURITY",
   "SURVEY",
 ];
+
+/**
+ * Start of the day AFTER a "YYYY-MM-DD" date filter value.
+ * "Initiation To" = 29 Nov must include everything on 29 Nov,
+ * so we keep records BEFORE 30 Nov 00:00 (not before 29 Nov 00:00).
+ */
+const startOfNextDay = (date: string) =>
+  new Date(new Date(date).getTime() + 24 * 60 * 60 * 1000);
 
 // ─── Shared Tailwind classes ──────────────────────────────────────────────────
 const selectClass =
@@ -201,7 +208,7 @@ export default function RiskTable({
         return false;
       if (
         filters.dateTo &&
-        new Date(r.initiationDate) > new Date(filters.dateTo)
+        new Date(r.initiationDate) >= startOfNextDay(filters.dateTo)
       )
         return false;
       return true;
@@ -664,18 +671,17 @@ export default function RiskTable({
                         )}
 
                         {/* Download PDF - TEMPLATE and COMPLETED only, all roles */}
+                        {/* <a> (not router.push / Link): the route returns a file → downloads on the first click */}
                         {(r.state === "TEMPLATE" ||
                           r.state === "COMPLETED") && (
                           <Button
+                            asChild
                             title="Download PDF"
                             variant="ghost"
                             size="sm"
-                            onClick={() =>
-                              router.push(`/dashboard/risks/${r.id}/pdf`)
-                            }
                             className="p-1 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-slate-800 cursor-pointer"
                           >
-                            📝
+                            <a href={`/dashboard/risks/${r.id}/pdf`}>📝</a>
                           </Button>
                         )}
                       </div>

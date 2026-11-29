@@ -8,6 +8,7 @@
  * renders the visuals plus a data summary table.
  *
  * Toolbox Talk Cards library is intentionally NOT shown on this page.
+ * Work Permits: by Type + by State (form and uploaded permits together).
  */
 
 import {
@@ -41,10 +42,14 @@ type Props = {
   riskTotal: number;
   observationTotal: number;
   safetyMeetingTotal: number;
+  workPermitTotal: number;
   riskStateData: ChartDatum[];
   observationTypeData: ChartDatum[];
   observationStateData: ChartDatum[];
   safetyMeetingStateData: ChartDatum[];
+  workPermitTypeData: ChartDatum[];
+  workPermitStateData: ChartDatum[];
+  workPermitSourceData: ChartDatum[];
   monthlyTrendData: MonthlyTrendDatum[];
 };
 
@@ -67,6 +72,127 @@ const SAFETY_MEETING_STATE_COLORS: Record<string, string> = {
   COMPLETED: "#22c55e",
 };
 
+/** Work Permit types — same colours as the dashboard cards */
+const WORK_PERMIT_TYPE_COLORS: Record<string, string> = {
+  "Hot Work": "#f97316",
+  "Confined Space": "#8b5cf6",
+  "Aloft / Overside": "#0ea5e9",
+  Others: "#94a3b8",
+};
+
+/** Work Permit states — same colours as the state badges in the permit table */
+const WORK_PERMIT_STATE_COLORS: Record<string, string> = {
+  DRAFT: "#f59e0b",
+  COMPLETED: "#3b82f6",
+  "CLOSED-OUT": "#22c55e",
+};
+
+/** Work Permit source — form vs uploaded PDF */
+const WORK_PERMIT_SOURCE_COLORS: Record<string, string> = {
+  Form: "#1e3a8a",
+  "Uploaded PDF": "#14b8a6",
+};
+
+/** Small donut + legend (used by the Work Permits card) */
+function SmallPie({
+  data,
+  colors,
+}: {
+  data: ChartDatum[];
+  colors: Record<string, string>;
+}) {
+  if (data.length === 0) {
+    return <p className="text-xs text-slate-400 text-center py-4">No data yet.</p>;
+  }
+  return (
+    <>
+      <div className="w-full h-32">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={data}
+              dataKey="value"
+              nameKey="name"
+              innerRadius={30}
+              outerRadius={55}
+              paddingAngle={2}
+            >
+              {data.map((entry) => (
+                <Cell key={entry.name} fill={colors[entry.name] ?? "#94a3b8"} />
+              ))}
+            </Pie>
+            <Tooltip />
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="space-y-1 mt-1">
+        {data.map((entry) => (
+          <div key={entry.name} className="flex items-center justify-between text-xs">
+            <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 truncate">
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ background: colors[entry.name] ?? "#94a3b8" }}
+              />
+              <span className="truncate">{entry.name}</span>
+            </span>
+            <span className="font-medium text-slate-700 dark:text-slate-200 shrink-0 ml-2">
+              {entry.value}
+            </span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** Two-column summary table (used for the Work Permit tables) */
+function SummaryTable({
+  title,
+  data,
+  colors,
+}: {
+  title: string;
+  data: ChartDatum[];
+  colors: Record<string, string>;
+}) {
+  return (
+    <div>
+      <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">
+        {title}
+      </p>
+      <table className="w-full text-sm border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+        <tbody>
+          {data.length === 0 ? (
+            <tr>
+              <td colSpan={2} className="py-3 px-3 text-center text-slate-400 text-xs">
+                No data
+              </td>
+            </tr>
+          ) : (
+            data.map((entry, index) => (
+              <tr
+                key={entry.name}
+                className={`${index % 2 === 0 ? "bg-white dark:bg-slate-900" : "bg-slate-50/50 dark:bg-slate-900/50"} ${index !== data.length - 1 ? "border-b border-slate-100 dark:border-slate-800" : ""}`}
+              >
+                <td className="py-2 px-3 text-slate-600 dark:text-slate-300 flex items-center gap-2">
+                  <span
+                    className="w-2 h-2 rounded-full"
+                    style={{ background: colors[entry.name] ?? "#94a3b8" }}
+                  />
+                  {entry.name}
+                </td>
+                <td className="py-2 px-3 text-right font-bold text-slate-800 dark:text-white">
+                  {entry.value}
+                </td>
+              </tr>
+            ))
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /** Colors for the observation type pie chart — cycles through if more types exist */
 const PIE_COLORS = [
   "#3b82f6",
@@ -83,10 +209,14 @@ export default function AnalyticsCharts({
   riskTotal,
   observationTotal,
   safetyMeetingTotal,
+  workPermitTotal,
   riskStateData,
   observationTypeData,
   observationStateData,
   safetyMeetingStateData,
+  workPermitTypeData,
+  workPermitStateData,
+  workPermitSourceData,
   monthlyTrendData,
 }: Props) {
   return (
@@ -368,15 +498,37 @@ export default function AnalyticsCharts({
           )}
         </div>
 
-        {/* Work Permit Portal — placeholder, module not built yet */}
-        <div className="rounded-xl border border-blue-200 dark:border-slate-800 bg-blue-50/30 dark:bg-slate-900/50 shadow-sm p-5 flex flex-col items-center justify-center text-center h-full">
+        {/* Work Permits total + type pie chart + state pie chart */}
+        <div className="rounded-xl border border-blue-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-5 h-full flex flex-col">
           <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-slate-800 flex items-center justify-center text-lg mb-3">
             📝
           </div>
-          <p className="text-xs uppercase tracking-wide text-blue-400 dark:text-blue-500 font-semibold">
-            Work Permit Portal
-          </p>
-          <p className="text-xs text-slate-400 mt-2">Coming soon</p>
+
+          <div className="flex items-baseline justify-between mb-2">
+            <p className="text-xs uppercase tracking-wide text-slate-400 font-medium">
+              Work Permits
+            </p>
+            <p className="text-2xl font-extrabold text-slate-800 dark:text-white">
+              {workPermitTotal}
+            </p>
+          </div>
+
+          {/* By Type */}
+          <p className="text-xs text-slate-400 mb-2">by Type</p>
+          <SmallPie data={workPermitTypeData} colors={WORK_PERMIT_TYPE_COLORS} />
+
+          {/* By State */}
+          <div className="pt-3 mt-3 border-t border-blue-200 dark:border-slate-700">
+            <p className="text-xs text-slate-400 mb-2">by State</p>
+            <SmallPie data={workPermitStateData} colors={WORK_PERMIT_STATE_COLORS} />
+          </div>
+
+          {/* Form vs uploaded PDF */}
+          {workPermitSourceData.length > 0 && (
+            <p className="mt-auto pt-3 text-xs text-slate-500 dark:text-slate-400">
+              {workPermitSourceData.map((d) => `${d.name}: ${d.value}`).join(" · ")}
+            </p>
+          )}
         </div>
       </div>
 
@@ -461,12 +613,20 @@ export default function AnalyticsCharts({
                     {observationTotal}
                   </td>
                 </tr>
-                <tr className="bg-white dark:bg-slate-900">
+                <tr className="bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800">
                   <td className="py-2 px-3 text-slate-600 dark:text-slate-300">
                     Safety Meetings
                   </td>
                   <td className="py-2 px-3 text-right font-bold text-slate-800 dark:text-white">
                     {safetyMeetingTotal}
+                  </td>
+                </tr>
+                <tr className="bg-slate-50/50 dark:bg-slate-900/50">
+                  <td className="py-2 px-3 text-slate-600 dark:text-slate-300">
+                    Work Permits
+                  </td>
+                  <td className="py-2 px-3 text-right font-bold text-slate-800 dark:text-white">
+                    {workPermitTotal}
                   </td>
                 </tr>
               </tbody>
@@ -640,6 +800,23 @@ export default function AnalyticsCharts({
               </tbody>
             </table>
           </div>
+
+          {/* Work Permits — by Type, State and Source */}
+          <SummaryTable
+            title="Work Permits by Type"
+            data={workPermitTypeData}
+            colors={WORK_PERMIT_TYPE_COLORS}
+          />
+          <SummaryTable
+            title="Work Permits by State"
+            data={workPermitStateData}
+            colors={WORK_PERMIT_STATE_COLORS}
+          />
+          <SummaryTable
+            title="Work Permits by Source"
+            data={workPermitSourceData}
+            colors={WORK_PERMIT_SOURCE_COLORS}
+          />
 
           {/* Monthly Trend — matches line chart exactly */}
           <div className="md:col-span-2">

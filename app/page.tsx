@@ -54,7 +54,7 @@ export default async function Home() {
             </Link>
             <Link
               href="/workpermitsdashboard"
-              className="flex items-center justify-center gap-2 px-5 py-3 bg-blue-300 text-blue-900 border border-blue-300 rounded-lg text-sm hover:bg-blue-400 transition-colors text-center"
+              className="flex items-center justify-center gap-2 px-5 py-3 bg-blue-900 text-white border border-blue-900 rounded-lg text-sm hover:bg-blue-800 transition-colors text-center"
             >
               📝 Access Work Permits Portal
             </Link>

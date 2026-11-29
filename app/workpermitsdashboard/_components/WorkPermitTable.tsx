@@ -3,13 +3,16 @@
 /**
  * WorkPermitTable — Work Permits dashboard table (all types, form + uploaded)
  *
- * Same pattern as RiskTable / ObservationTable:
+ * Same look as RiskTable / ObservationTable / SafetyMeetingTable:
+ *  - Filters in their own card ("FILTERS" title, Reset filters button)
+ *  - Table in its own card, full width, alternating row colours, ghost action buttons
+ *
  *  - Filters: search, project/voyage, type, source, vessel, state, issue date range
  *    (Project / Voyage = filter only, no column — same as ObservationTable)
  *  - Actions:
  *      Uploaded (MANUAL) → 👁 open the PDF · 📄 download the PDF
  *      Form-created      → 👁 view · ✏️ edit (DRAFT) · 📄 PDF (not DRAFT)
- *        (view / edit / PDF pages for form permits come with the forms backend)
+ *  - Downloads use <a> (not <Link>) so they work on the first click
  */
 
 import { useMemo, useState } from "react"
@@ -63,11 +66,18 @@ function downloadUrl(url: string) {
   return `${url}${url.includes("?") ? "&" : "?"}download=1`
 }
 
-const filterCls =
-  "w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+// ─── Shared Tailwind classes (same pattern as the other tables, blue theme) ──
+const inputClass =
+  "px-3 py-2 rounded-lg border border-blue-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-colors"
 
+const selectClass =
+  "px-3 py-2 rounded-lg border border-blue-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-colors"
+
+const labelClass = "block text-[10px] font-medium text-blue-600 dark:text-blue-400 mb-1"
+
+/** Ghost action button — same size / look as the other tables' action buttons */
 const actionCls =
-  "inline-flex items-center justify-center w-8 h-8 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors"
+  "inline-flex items-center justify-center h-8 px-2 rounded-md text-sm text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
 
 export default function WorkPermitTable({ permits }: { permits: WorkPermitRow[] }) {
   const [search, setSearch] = useState("")
@@ -102,8 +112,6 @@ export default function WorkPermitTable({ permits }: { permits: WorkPermitRow[] 
     })
   }, [permits, search, projectVoyage, type, source, vessel, state, dateFrom, dateTo])
 
-  const hasFilters = search || projectVoyage || type || source || vessel || state || dateFrom || dateTo
-
   function clearFilters() {
     setSearch("")
     setProjectVoyage("")
@@ -116,176 +124,239 @@ export default function WorkPermitTable({ permits }: { permits: WorkPermitRow[] 
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-
-      {/* ── Header ─────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
-        <h2 className="font-semibold text-blue-900 dark:text-blue-400">All Permits</h2>
-        <span className="text-xs text-slate-500 dark:text-slate-400">
-          Showing {filtered.length} of {permits.length}
-        </span>
-      </div>
-
-      {/* ── Filters ────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 px-5 py-4 bg-blue-50/60 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
-        <input
-          className={`${filterCls} lg:col-span-2`}
-          placeholder="Search permit no or name…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          aria-label="Search permits"
-        />
-        <input
-          className={`${filterCls} lg:col-span-2`}
-          placeholder="Project / Voyage…"
-          value={projectVoyage}
-          onChange={(e) => setProjectVoyage(e.target.value)}
-          aria-label="Filter by project or voyage"
-        />
-        <select className={filterCls} value={type} onChange={(e) => setType(e.target.value)} aria-label="Filter by type">
-          <option value="">All Types</option>
-          {ALL_PERMIT_TYPE_OPTIONS.map((t) => (
-            <option key={t.type} value={t.type}>{t.label}</option>
-          ))}
-        </select>
-        <select className={filterCls} value={source} onChange={(e) => setSource(e.target.value)} aria-label="Filter by source">
-          <option value="">Form + Uploaded</option>
-          {SOURCES.map((s) => (
-            <option key={s} value={s}>{SOURCE_LABEL[s]}</option>
-          ))}
-        </select>
-
-        <select className={filterCls} value={vessel} onChange={(e) => setVessel(e.target.value)} aria-label="Filter by vessel">
-          <option value="">All Vessels</option>
-          {vessels.map((v) => (
-            <option key={v} value={v}>{v}</option>
-          ))}
-        </select>
-        <select className={filterCls} value={state} onChange={(e) => setState(e.target.value)} aria-label="Filter by state">
-          <option value="">All States</option>
-          {STATES.map((s) => (
-            <option key={s} value={s}>{STATE_LABEL[s]}</option>
-          ))}
-        </select>
-        <div className="sm:col-span-2 lg:col-span-3 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-          <span className="whitespace-nowrap">Issued</span>
-          <input type="date" className={filterCls} value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} aria-label="Issued from date" />
-          <span>to</span>
-          <input type="date" className={filterCls} value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} aria-label="Issued to date" />
+    <>
+      {/* ── Filters Panel ─────────────────────────────────────────────── */}
+      <div className="rounded-xl border border-blue-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-5 mb-6">
+        <div className="flex items-center justify-between mb-4">
+          <p className="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-widest">
+            Filters
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Displaying {filtered.length} of {permits.length} permits
+          </p>
         </div>
+
+        {/* Row 1 — search + main filters */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
+          <input
+            type="text"
+            placeholder="Permit no / Name"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className={inputClass}
+            aria-label="Search permits"
+          />
+          <input
+            type="text"
+            placeholder="Project / Voyage"
+            value={projectVoyage}
+            onChange={(e) => setProjectVoyage(e.target.value)}
+            className={inputClass}
+            aria-label="Filter by project or voyage"
+          />
+          <select value={type} onChange={(e) => setType(e.target.value)} className={selectClass} aria-label="Filter by type">
+            <option value="">All Types</option>
+            {ALL_PERMIT_TYPE_OPTIONS.map((t) => (
+              <option key={t.type} value={t.type}>{t.label}</option>
+            ))}
+          </select>
+          <select value={source} onChange={(e) => setSource(e.target.value)} className={selectClass} aria-label="Filter by source">
+            <option value="">Form + Uploaded</option>
+            {SOURCES.map((s) => (
+              <option key={s} value={s}>{SOURCE_LABEL[s]}</option>
+            ))}
+          </select>
+        </div>
+
+        {/* Row 2 — vessel, state, issue date range */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4 items-end">
+          <select value={vessel} onChange={(e) => setVessel(e.target.value)} className={selectClass} aria-label="Filter by vessel">
+            <option value="">All Vessels</option>
+            {vessels.map((v) => (
+              <option key={v} value={v}>{v}</option>
+            ))}
+          </select>
+          <select value={state} onChange={(e) => setState(e.target.value)} className={selectClass} aria-label="Filter by state">
+            <option value="">All States</option>
+            {STATES.map((s) => (
+              <option key={s} value={s}>{STATE_LABEL[s]}</option>
+            ))}
+          </select>
+          <div>
+            <label className={labelClass} htmlFor="wp-date-from">Issued From</label>
+            <input
+              id="wp-date-from"
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className={`${inputClass} w-full`}
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="wp-date-to">Issued To</label>
+            <input
+              id="wp-date-to"
+              type="date"
+              value={dateTo}
+              min={dateFrom || undefined}
+              onChange={(e) => setDateTo(e.target.value)}
+              className={`${inputClass} w-full`}
+            />
+          </div>
+        </div>
+
         <button
           type="button"
           onClick={clearFilters}
-          disabled={!hasFilters}
-          className="rounded-lg border border-blue-300 dark:border-blue-800 px-3 py-2 text-sm font-medium text-blue-900 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-950/40 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          className="text-xs px-4 py-2 rounded-lg border border-blue-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
         >
-          Clear filters
+          Reset filters
         </button>
       </div>
 
-      {/* ── Table ──────────────────────────────────────────────── */}
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-blue-900">
-            <tr>
-              {["Permit No", "Name", "Type", "Source", "Vessel", "Issue Date", "State", "Actions"].map((h) => (
-                <th
-                  key={h}
-                  className="text-left px-4 py-3 font-semibold text-white text-xs uppercase tracking-wide whitespace-nowrap"
-                >
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {filtered.length === 0 && (
+      {/* ── Work Permit Table ─────────────────────────────────────────── */}
+      <div className="rounded-xl overflow-hidden border border-blue-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-blue-900 border-b border-blue-950">
               <tr>
-                <td colSpan={8} className="px-4 py-10 text-center text-slate-500 dark:text-slate-400">
-                  {permits.length === 0
-                    ? "No permits yet. Create one with the buttons above, or upload a PDF."
-                    : "No permits match these filters."}
-                </td>
+                {["Permit No", "Name", "Type", "Source", "Vessel", "Issue Date", "State", "Actions"].map((h) => (
+                  <th
+                    key={h}
+                    className="text-left px-4 py-3 font-semibold text-white text-xs uppercase tracking-wide whitespace-nowrap"
+                  >
+                    {h}
+                  </th>
+                ))}
               </tr>
-            )}
+            </thead>
 
-            {filtered.map((p) => (
-              <tr key={p.id} className="hover:bg-blue-50/50 dark:hover:bg-slate-800/50 transition-colors">
-                <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                  {p.permitNo}
-                </td>
-                <td className="px-4 py-3 text-slate-700 dark:text-slate-300 min-w-[12rem]">{p.name}</td>
-                <td className="px-4 py-3 whitespace-nowrap text-slate-700 dark:text-slate-300">
-                  {PERMIT_TYPE_LABEL[p.type]}
-                </td>
-                <td className="px-4 py-3">
-                  <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${SOURCE_STYLE[p.source]}`}>
-                    {SOURCE_LABEL[p.source]}
-                  </span>
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap text-slate-700 dark:text-slate-300">{p.vessel}</td>
-                <td className="px-4 py-3 whitespace-nowrap text-slate-600 dark:text-slate-400">{formatDate(p.issueDate)}</td>
-                <td className="px-4 py-3">
-                  <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${STATE_STYLE[p.state]}`}>
-                    {STATE_LABEL[p.state]}
-                  </span>
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex gap-1.5">
-                    {p.source === "MANUAL" ? (
-                      p.pdfUrl && (
-                        <>
-                          {/* Open the uploaded PDF in a new tab */}
+            <tbody>
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-10 text-center text-slate-400 text-sm">
+                    {permits.length === 0
+                      ? "No permits yet. Create one with the buttons above, or upload a PDF."
+                      : "No permits found matching your filters."}
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((p, index) => (
+                  <tr
+                    key={p.id}
+                    className={`border-b border-blue-50 dark:border-slate-800 hover:bg-blue-50 dark:hover:bg-slate-800/60 transition-colors ${
+                      index % 2 === 0 ? "bg-white dark:bg-slate-900" : "bg-blue-50/30 dark:bg-slate-900/50"
+                    }`}
+                  >
+                    {/* Permit No — clickable, like Ref / Title in the other tables */}
+                    <td className="px-4 py-3 font-medium whitespace-nowrap">
+                      {p.source === "MANUAL" ? (
+                        p.pdfUrl ? (
                           <a
                             href={p.pdfUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            title="Open PDF"
-                            aria-label={`Open PDF of ${p.permitNo}`}
-                            className={actionCls}
+                            className="text-blue-600 dark:text-blue-400 hover:underline"
                           >
-                            👁️
+                            {p.permitNo}
                           </a>
-                          {/* Download the uploaded PDF */}
-                          <a
-                            href={downloadUrl(p.pdfUrl)}
-                            title="Download PDF"
-                            aria-label={`Download PDF of ${p.permitNo}`}
-                            className={actionCls}
-                          >
-                            📄
-                          </a>
-                        </>
-                      )
-                    ) : (
-                      <>
-                        {/* View — all states */}
-                        <Link href={`${WORK_PERMITS_BASE}/${p.id}`} title="View" aria-label={`View ${p.permitNo}`} className={actionCls}>
-                          👁️
+                        ) : (
+                          <span className="text-slate-700 dark:text-slate-300">{p.permitNo}</span>
+                        )
+                      ) : (
+                        <Link
+                          href={`${WORK_PERMITS_BASE}/${p.id}`}
+                          className="text-blue-600 dark:text-blue-400 hover:underline"
+                        >
+                          {p.permitNo}
                         </Link>
+                      )}
+                    </td>
 
-                        {/* Edit — DRAFT only */}
-                        {p.state === "DRAFT" && (
-                          <Link href={`${WORK_PERMITS_BASE}/${p.id}/edit`} title="Edit" aria-label={`Edit ${p.permitNo}`} className={actionCls}>
-                            ✏️
-                          </Link>
-                        )}
+                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300 max-w-62.5 truncate" title={p.name}>
+                      {p.name}
+                    </td>
 
-                        {/* PDF — everything except DRAFT */}
-                        {p.state !== "DRAFT" && (
-                          <a href={`${WORK_PERMITS_BASE}/${p.id}/pdf`} title="Download PDF" aria-label={`Download PDF ${p.permitNo}`} className={actionCls}>
-                            📄
-                          </a>
+                    <td className="px-4 py-3 whitespace-nowrap text-slate-700 dark:text-slate-300">
+                      {PERMIT_TYPE_LABEL[p.type]}
+                    </td>
+
+                    <td className="px-4 py-3">
+                      <span className={`text-xs px-2 py-1 rounded-full font-medium whitespace-nowrap ${SOURCE_STYLE[p.source]}`}>
+                        {SOURCE_LABEL[p.source]}
+                      </span>
+                    </td>
+
+                    <td className="px-4 py-3 whitespace-nowrap text-slate-600 dark:text-slate-300">{p.vessel}</td>
+
+                    <td className="px-4 py-3 whitespace-nowrap text-slate-600 dark:text-slate-400">{formatDate(p.issueDate)}</td>
+
+                    {/* State badge */}
+                    <td className="px-4 py-3">
+                      <span className={`text-xs px-2 py-1 rounded-full font-medium whitespace-nowrap ${STATE_STYLE[p.state]}`}>
+                        {STATE_LABEL[p.state]}
+                      </span>
+                    </td>
+
+                    {/* ── Action buttons ─────────────────────────────── */}
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-1">
+                        {p.source === "MANUAL" ? (
+                          p.pdfUrl && (
+                            <>
+                              {/* Open the uploaded PDF in a new tab */}
+                              <a
+                                href={p.pdfUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Open PDF"
+                                aria-label={`Open PDF of ${p.permitNo}`}
+                                className={actionCls}
+                              >
+                                👁
+                              </a>
+                              {/* Download the uploaded PDF */}
+                              <a
+                                href={downloadUrl(p.pdfUrl)}
+                                title="Download PDF"
+                                aria-label={`Download PDF of ${p.permitNo}`}
+                                className={actionCls}
+                              >
+                                📝
+                              </a>
+                            </>
+                          )
+                        ) : (
+                          <>
+                            {/* View — all states */}
+                            <Link href={`${WORK_PERMITS_BASE}/${p.id}`} title="View" aria-label={`View ${p.permitNo}`} className={actionCls}>
+                              👁
+                            </Link>
+
+                            {/* Edit — DRAFT only */}
+                            {p.state === "DRAFT" && (
+                              <Link href={`${WORK_PERMITS_BASE}/${p.id}/edit`} title="Edit Draft" aria-label={`Edit ${p.permitNo}`} className={actionCls}>
+                                ✏️
+                              </Link>
+                            )}
+
+                            {/* PDF — everything except DRAFT (<a>: file download) */}
+                            {p.state !== "DRAFT" && (
+                              <a href={`${WORK_PERMITS_BASE}/${p.id}/pdf`} title="Download PDF" aria-label={`Download PDF ${p.permitNo}`} className={actionCls}>
+                                📝
+                              </a>
+                            )}
+                          </>
                         )}
-                      </>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
+    </>
   )
 }

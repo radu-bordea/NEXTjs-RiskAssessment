@@ -41,9 +41,10 @@ export default async function WorkPermitsDashboardPage() {
 
   const cardBase = "block rounded-xl border-2 bg-white dark:bg-slate-900 p-5 transition-all hover:shadow-md hover:-translate-y-0.5"
 
+  // Full width + same padding as the Risk / Observation / Safety Meeting dashboards
   return (
-    <div className="min-h-screen bg-[#fffffa] dark:bg-slate-950">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+    <div className="min-h-screen bg-[#fffffa] dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-6 md:px-10 py-10 font-sans">
+      <div>
 
         {/* ── Header ─────────────────────────────────────────────── */}
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
@@ -64,7 +65,7 @@ export default async function WorkPermitsDashboardPage() {
         </div>
 
         {/* ── Permit cards: 3 forms + manual upload ──────────────── */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           {PERMIT_TYPES.map((p) => {
             const content = (
               <>

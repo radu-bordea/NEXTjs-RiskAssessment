@@ -12,8 +12,7 @@ import DownloadPdfButton from "./_components/DownloadPdfButton";
  * ProjectAnalyticsPage — /analytics
  *
  * Server component — fetches real counts and aggregates from all
- * live modules (Risk, Observation, SafetyMeeting). Work Permits
- * module isn't built yet, so it stays at 0 everywhere.
+ * live modules (Risk, Observation, SafetyMeeting, Work Permits).
  * Toolbox Talk Cards library is intentionally excluded from this page.
  *
  * Filters (date range + project/voyage name) come from URL search
@@ -21,8 +20,11 @@ import DownloadPdfButton from "./_components/DownloadPdfButton";
  *
  * Access: ADMIN / MANAGER see all risks. MEMBER (vessel) sees only the risks
  * they created — templates are left out of a member's numbers, because analytics
- * shows the vessel's own activity. Observations + Safety Meetings: MEMBER sees
- * only their own.
+ * shows the vessel's own activity. Observations + Safety Meetings + Work Permits:
+ * MEMBER sees only their own.
+ *
+ * Work Permits: one table for form AND uploaded permits. Filtered and charted by
+ * issueDate (an old paper permit uploaded today still counts in its own month).
  *
  * Field name note: Risk uses `projectVoyage`, SafetyMeeting currently
  * uses `projectSurvey` (same concept, different name for historical
@@ -53,19 +55,26 @@ export default async function ProjectAnalyticsPage({
   /** Safety Meeting access — MEMBER only counts their own meetings */
   const safetyMeetingAccessWhere = ownRecordsWhere(user);
 
+  /** Work Permit access — MEMBER only counts their own permits */
+  const workPermitAccessWhere = ownRecordsWhere(user);
+
   const { dateFrom, dateTo, project } = await searchParams;
 
   // ─── Build shared date range filter ────────────────────────────────
-  const dateFilter: { gte?: Date; lte?: Date } = {};
+  // "Date To" includes the WHOLE day: keep records before the start of the
+  // NEXT day (e.g. Date To = 29 Nov → before 30 Nov 00:00).
+  const dateFilter: { gte?: Date; lt?: Date } = {};
   if (dateFrom) dateFilter.gte = new Date(dateFrom);
-  if (dateTo) dateFilter.lte = new Date(dateTo);
+  if (dateTo) {
+    dateFilter.lt = new Date(new Date(dateTo).getTime() + 24 * 60 * 60 * 1000);
+  }
   const hasDateFilter = Object.keys(dateFilter).length > 0;
 
   const projectSearch = project?.trim() ?? "";
   const isUnassignedFilter = projectSearch === "__UNASSIGNED__";
 
   // ─── Fetch distinct project/voyage values across Risk + SafetyMeeting ──
-  const [riskProjects, safetyMeetingProjects, observationProjects] =
+  const [riskProjects, safetyMeetingProjects, observationProjects, workPermitProjects] =
     await Promise.all([
       prisma.risk.findMany({
         where: { ...riskAccessWhere, projectVoyage: { not: null } },
@@ -82,6 +91,11 @@ export default async function ProjectAnalyticsPage({
         select: { projectVoyage: true },
         distinct: ["projectVoyage"],
       }),
+      prisma.workPermit.findMany({
+        where: { ...workPermitAccessWhere, projectVoyage: { not: null } },
+        select: { projectVoyage: true },
+        distinct: ["projectVoyage"],
+      }),
     ]);
 
   const allProjectNames = Array.from(
@@ -89,6 +103,7 @@ export default async function ProjectAnalyticsPage({
       ...riskProjects.map((r) => r.projectVoyage).filter(Boolean),
       ...safetyMeetingProjects.map((s) => s.projectSurvey).filter(Boolean),
       ...observationProjects.map((o) => o.projectVoyage).filter(Boolean),
+      ...workPermitProjects.map((w) => w.projectVoyage).filter(Boolean),
     ]),
   ).sort() as string[];
 
@@ -157,10 +172,32 @@ export default async function ProjectAnalyticsPage({
     orderBy: { date: "desc" },
   });
 
+  // ─── WorkPermit — filtered by issueDate + projectVoyage ────────────
+  const workPermitWhere: any = { ...workPermitAccessWhere };
+  if (hasDateFilter) workPermitWhere.issueDate = dateFilter;
+  if (isUnassignedFilter) {
+    workPermitWhere.projectVoyage = null;
+  } else if (projectSearch) {
+    workPermitWhere.projectVoyage = projectSearch;
+  }
+
+  const filteredWorkPermits = await prisma.workPermit.findMany({
+    where: workPermitWhere,
+    select: {
+      id: true,
+      type: true,
+      source: true,
+      state: true,
+      issueDate: true,
+    },
+    orderBy: { issueDate: "desc" },
+  });
+
   // ─── Totals (post-filter) ───────────────────────────────────────────
   const riskTotal = filteredRisks.length;
   const observationTotal = filteredObservations.length;
   const safetyMeetingTotal = filteredSafetyMeetings.length;
+  const workPermitTotal = filteredWorkPermits.length;
 
   // ─── Risk state breakdown — for pie chart ─────────────────────────
   const riskStateCounts: Record<string, number> = {};
@@ -205,6 +242,40 @@ export default async function ProjectAnalyticsPage({
     .filter((state) => safetyMeetingStateCounts[state] !== undefined)
     .map((state) => ({ name: state, value: safetyMeetingStateCounts[state] }));
 
+  // ─── Work Permit breakdowns — type, state, source ──────────────────
+  /** Counts per key, in a fixed order, leaving out keys with 0 */
+  const countBy = <K extends string>(keys: { key: K; name: string }[], values: K[]) =>
+    keys
+      .map(({ key, name }) => ({ name, value: values.filter((v) => v === key).length }))
+      .filter((d) => d.value > 0);
+
+  const workPermitTypeData = countBy(
+    [
+      { key: "HOT_WORK", name: "Hot Work" },
+      { key: "CONFINED_SPACE", name: "Confined Space" },
+      { key: "WORKING_ALOFT", name: "Aloft / Overside" },
+      { key: "OTHER", name: "Others" },
+    ],
+    filteredWorkPermits.map((w) => w.type),
+  );
+
+  const workPermitStateData = countBy(
+    [
+      { key: "CLOSED_OUT", name: "CLOSED-OUT" },
+      { key: "COMPLETED", name: "COMPLETED" },
+      { key: "DRAFT", name: "DRAFT" },
+    ],
+    filteredWorkPermits.map((w) => w.state),
+  );
+
+  const workPermitSourceData = countBy(
+    [
+      { key: "FORM", name: "Form" },
+      { key: "MANUAL", name: "Uploaded PDF" },
+    ],
+    filteredWorkPermits.map((w) => w.source),
+  );
+
   // ─── Monthly trend — last 6 months, respects filters ──────────────
   const now = new Date();
   const monthLabels: { label: string; year: number; month: number }[] = [];
@@ -232,7 +303,12 @@ export default async function ProjectAnalyticsPage({
     riskAssessments: countInMonth(filteredRisks, year, month),
     observationCards: countInMonth(filteredObservations, year, month),
     safetyMeetings: countInMonth(filteredSafetyMeetings, year, month),
-    workPermits: 0, // module not built yet
+    // Permits count in the month they were ISSUED (see note at the top)
+    workPermits: countInMonth(
+      filteredWorkPermits.map((w) => ({ createdAt: w.issueDate })),
+      year,
+      month,
+    ),
   }));
 
   return (
@@ -248,8 +324,8 @@ export default async function ProjectAnalyticsPage({
               Cross-Module Overview
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
-              Real-time data across Risk Assessment, Observation Cards, and
-              Safety Meetings.
+              Real-time data across Risk Assessment, Observation Cards,
+              Safety Meetings and Work Permits.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -291,10 +367,14 @@ export default async function ProjectAnalyticsPage({
             riskTotal={riskTotal}
             observationTotal={observationTotal}
             safetyMeetingTotal={safetyMeetingTotal}
+            workPermitTotal={workPermitTotal}
             riskStateData={riskStateData}
             observationTypeData={observationTypeData}
             observationStateData={observationStateData}
             safetyMeetingStateData={safetyMeetingStateData}
+            workPermitTypeData={workPermitTypeData}
+            workPermitStateData={workPermitStateData}
+            workPermitSourceData={workPermitSourceData}
             monthlyTrendData={monthlyTrendData}
           />
         </div>
