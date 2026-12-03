@@ -30,6 +30,8 @@ import {
 
 import type { HomeDashboardData } from "@/lib/homeDashboard";
 
+/** Trend line colours = the module button colours (Risk green, Observation amber, Safety light blue, Permits dark blue) */
+
 /** Fixed values for the small stat boxes on the left (same as the landing page) */
 const summaryStats = {
   fleetRiskVisibility: "360°",
@@ -351,6 +353,11 @@ export default function HomeDashboard({ data }: { data: HomeDashboardData }) {
                   <p className="text-[11px] text-slate-400">
                     {m.drafts} {m.drafts === 1 ? "draft" : "drafts"} open
                   </p>
+                  {m.key === "risk" && (
+                    <p className="text-[10px] italic text-slate-400">
+                      real assessments only, no templates
+                    </p>
+                  )}
                 </Link>
               ))}
             </div>
@@ -376,7 +383,7 @@ export default function HomeDashboard({ data }: { data: HomeDashboardData }) {
                       type="monotone"
                       dataKey="riskAssessments"
                       name="Risk Assessments"
-                      stroke="#3b82f6"
+                      stroke="#0F6E56"
                       strokeWidth={2}
                       dot={{ r: 3 }}
                     />
@@ -384,7 +391,7 @@ export default function HomeDashboard({ data }: { data: HomeDashboardData }) {
                       type="monotone"
                       dataKey="observationCards"
                       name="Observation Cards"
-                      stroke="#f97316"
+                      stroke="#f59e0b"
                       strokeWidth={2}
                       dot={{ r: 3 }}
                     />
@@ -392,7 +399,7 @@ export default function HomeDashboard({ data }: { data: HomeDashboardData }) {
                       type="monotone"
                       dataKey="safetyMeetings"
                       name="Safety Meetings"
-                      stroke="#22c55e"
+                      stroke="#60a5fa"
                       strokeWidth={2}
                       dot={{ r: 3 }}
                     />
@@ -400,7 +407,7 @@ export default function HomeDashboard({ data }: { data: HomeDashboardData }) {
                       type="monotone"
                       dataKey="workPermits"
                       name="Work Permits"
-                      stroke="#a855f7"
+                      stroke="#1e3a8a"
                       strokeWidth={2}
                       dot={{ r: 3 }}
                     />
@@ -452,7 +459,10 @@ export default function HomeDashboard({ data }: { data: HomeDashboardData }) {
             {/* ── Recent QHSE Activity — latest changes, each a link ───── */}
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-5">
               <p className="text-sm font-bold text-slate-700 dark:text-white mb-4">
-                Recent QHSE Activity
+                Recent QHSE Activity{" "}
+                <span className="text-slate-400 font-normal text-xs">
+                  (Last 8 changes, all modules)
+                </span>
               </p>
               {recent.length === 0 ? (
                 <p className="text-xs text-slate-400 py-6 text-center">

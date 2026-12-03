@@ -19,8 +19,8 @@ import DownloadPdfButton from "./_components/DownloadPdfButton";
  * params, set by the client-side AnalyticsFilters component.
  *
  * Access: ADMIN / MANAGER see all risks. MEMBER (vessel) sees only the risks
- * they created — templates are left out of a member's numbers, because analytics
- * shows the vessel's own activity. Observations + Safety Meetings + Work Permits:
+ * they created. Risk TEMPLATES are left out for everyone: they are the shared
+ * library, not activity (same numbers as the home page). Observations + Safety Meetings + Work Permits:
  * MEMBER sees only their own.
  *
  * Work Permits: one table for form AND uploaded permits. Filtered and charted by
@@ -46,8 +46,11 @@ export default async function ProjectAnalyticsPage({
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) redirect("/sign-in");
 
-  /** Risk access — MEMBER only counts their own risks */
-  const riskAccessWhere = seesAllRisks(user) ? {} : { createdById: user.id };
+  /** Risk access — MEMBER only counts their own risks; templates never count (library, not activity) */
+  const riskAccessWhere = {
+    ...(seesAllRisks(user) ? {} : { createdById: user.id }),
+    state: { not: "TEMPLATE" as const },
+  };
 
   /** Observation access — MEMBER only counts their own observations */
   const observationAccessWhere = ownRecordsWhere(user);

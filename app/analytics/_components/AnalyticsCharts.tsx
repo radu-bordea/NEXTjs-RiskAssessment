@@ -237,7 +237,9 @@ export default function AnalyticsCharts({
               {riskTotal}
             </p>
           </div>
-          <p className="text-xs text-slate-400 mb-2">by State</p>
+          <p className="text-xs text-slate-400 mb-2">
+            by State · <span className="italic">real assessments only, no templates</span>
+          </p>
 
           {riskStateData.length === 0 ? (
             <p className="text-xs text-slate-400 text-center py-4">
@@ -551,7 +553,7 @@ export default function AnalyticsCharts({
               type="monotone"
               dataKey="riskAssessments"
               name="Risk Assessments"
-              stroke="#3b82f6"
+              stroke="#0F6E56"
               strokeWidth={2}
               dot={{ r: 3 }}
             />
@@ -559,7 +561,7 @@ export default function AnalyticsCharts({
               type="monotone"
               dataKey="observationCards"
               name="Observation Cards"
-              stroke="#f97316"
+              stroke="#f59e0b"
               strokeWidth={2}
               dot={{ r: 3 }}
             />
@@ -567,7 +569,7 @@ export default function AnalyticsCharts({
               type="monotone"
               dataKey="safetyMeetings"
               name="Safety Meetings"
-              stroke="#ef4444"
+              stroke="#60a5fa"
               strokeWidth={2}
               dot={{ r: 3 }}
             />
@@ -575,7 +577,7 @@ export default function AnalyticsCharts({
               type="monotone"
               dataKey="workPermits"
               name="Work Permits"
-              stroke="#a855f7"
+              stroke="#1e3a8a"
               strokeWidth={2}
               dot={{ r: 3 }}
             />
@@ -599,7 +601,8 @@ export default function AnalyticsCharts({
               <tbody>
                 <tr className="bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800">
                   <td className="py-2 px-3 text-slate-600 dark:text-slate-300">
-                    Risk Assessments
+                    Risk Assessments{" "}
+                    <span className="text-xs text-slate-400">(real assessments only, no templates)</span>
                   </td>
                   <td className="py-2 px-3 text-right font-bold text-slate-800 dark:text-white">
                     {riskTotal}
