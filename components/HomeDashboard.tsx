@@ -369,7 +369,7 @@ export default function HomeDashboard({ data }: { data: HomeDashboardData }) {
                 <p className="text-sm font-bold text-slate-700 dark:text-white mb-4">
                   QHSE Activity Trend{" "}
                   <span className="text-slate-400 font-normal text-xs">
-                    (Last 6 Months)
+                    (Last 6 Months · real records only, no templates)
                   </span>
                 </p>
                 <ResponsiveContainer width="100%" height={260}>
