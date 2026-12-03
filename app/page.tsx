@@ -1,13 +1,22 @@
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
+import prisma from "@/lib/prisma";
 import HomeDashboard from "@/components/HomeDashboard";
+import { getHomeDashboardData } from "@/lib/homeDashboard";
 
 export default async function Home() {
   const { userId } = await auth();
 
-  // Signed in → show the analytics dashboard
+  // Signed in → show the dashboard with real data from the database
   if (userId) {
-    return <HomeDashboard />;
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, role: true },
+    });
+    // Not in our User table yet → treat as a vessel: only its own (no) records
+    const viewer = user ?? { id: userId, role: "MEMBER" };
+    const data = await getHomeDashboardData(viewer);
+    return <HomeDashboard data={data} />;
   }
 
   return (

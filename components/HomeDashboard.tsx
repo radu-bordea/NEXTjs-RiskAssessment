@@ -3,16 +3,18 @@
 /**
  * HomeDashboard — Signed-in home page for MarineGuard
  *
- * Layout: left sidebar (1/3) with hero + module cards + stats + features,
- * right side (2/3) with all QHSE analytics charts stacked vertically.
- * Matches client-approved reference design.
+ * Layout: left sidebar (1/3) with hero + module cards + stats + features + ship banner,
+ * right side (2/3) with REAL data from the database (loaded in app/page.tsx
+ * by lib/homeDashboard.ts):
+ *  - one card per module: total, this month, drafts
+ *  - Attention Required: open drafts + work permits not closed out
+ *  - QHSE activity trend, last 6 months
+ *  - Recent QHSE activity: the latest 8 changes, each a link
  *
- * Currently uses fake data from prisma/data/homepage.ts.
- * When Risk, Observation, Safety Meetings and Work Permits models are all
- * built, replace each data import with a server action query — the shape
- * of the data stays the same so charts don't need to change.
+ * Members (vessels) only see their own records — same rules as the module dashboards.
  */
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -24,26 +26,56 @@ import {
   Tooltip,
   Legend,
   ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  BarChart,
-  Bar,
 } from "recharts";
 
-import {
-  leadingIndicatorsData,
-  attentionRequired,
-  statCards,
-  riskOverview,
-  topRiskCategories,
-  safetyReportingTrend,
-  correctiveActionsStatus,
-  correctiveActionsClosedPercent,
-  lifeSavingRulesStats,
-  recentActivity,
-  summaryStats,
-} from "@/prisma/data/homepage";
+import type { HomeDashboardData } from "@/lib/homeDashboard";
+
+/** Fixed values for the small stat boxes on the left (same as the landing page) */
+const summaryStats = {
+  fleetRiskVisibility: "360°",
+  accessLevels: "3",
+  shipsTracked: "∞",
+};
+
+/** Icon background per module — same colours as the module cards */
+const MODULE_ICON_BG: Record<string, string> = {
+  risk: "bg-[#E1F5EE] text-[#0F6E56]",
+  observation: "bg-amber-100",
+  safety: "bg-blue-100",
+  permits: "bg-blue-900/10",
+};
+
+/** Colour of the number in Attention Required */
+const TONE_COLOR: Record<string, string> = {
+  critical: "text-red-600 dark:text-red-400",
+  warning: "text-amber-600 dark:text-amber-400",
+  info: "text-slate-700 dark:text-slate-200",
+};
+
+/** State badge colours used across the app */
+const STATE_BADGE: Record<string, string> = {
+  DRAFT: "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400",
+  COMPLETED: "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400",
+  CLOSED_OUT: "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
+  TEMPLATE: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+};
+
+/**
+ * Date + time in the time zone of the DEVICE viewing the page
+ * (a ship sees its own local time, the office sees Norway time).
+ * Before the page is loaded in the browser we show UTC, so the server
+ * and the browser draw the same text first (no hydration error).
+ */
+function formatDateTime(iso: string, local: boolean) {
+  const text = new Date(iso).toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    ...(local ? {} : { timeZone: "UTC" }),
+  });
+  return local ? text : `${text} UTC`;
+}
 
 // ─── Module quick-access cards — 2x2 grid, matches client colors ──────────────
 const moduleCards = [
@@ -77,7 +109,14 @@ const moduleCards = [
   },
 ];
 
-export default function HomeDashboard() {
+export default function HomeDashboard({ data }: { data: HomeDashboardData }) {
+  const { modules, attention, trend, recent } = data;
+
+  /** true once the page runs in the browser → times switch to the device's time zone */
+  const [local, setLocal] = useState(false);
+  useEffect(() => setLocal(true), []);
+  const attentionTotal = attention.reduce((sum, a) => sum + a.value, 0);
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans">
       <div className="max-w-425 mx-auto px-4 md:px-8 py-8">
@@ -284,50 +323,53 @@ export default function HomeDashboard() {
           </div>
 
           {/* ══════════════════════════════════════════════════════════
-              RIGHT COLUMN (2/3) — All charts stacked
+              RIGHT COLUMN (2/3) — real data from the database
               ══════════════════════════════════════════════════════════ */}
           <div className="lg:col-span-2 space-y-6">
-            {/* ── Stat cards row ──────────────────────────────────────── */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
-              {statCards.map((s) => (
-                <div
-                  key={s.label}
-                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-3"
+            {/* ── Module cards: total, this month, drafts ──────────────── */}
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+              {modules.map((m) => (
+                <Link
+                  key={m.key}
+                  href={m.href}
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-4 hover:shadow-md transition-shadow"
                 >
                   <div
-                    className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs mb-2 ${s.color}`}
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm mb-3 ${MODULE_ICON_BG[m.key]}`}
                   >
-                    {s.icon}
+                    {m.icon}
                   </div>
-                  <p className="text-[9px] uppercase tracking-wide text-slate-900 font-medium mb-1">
-                    {s.label}
+                  <p className="text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400 font-medium mb-1">
+                    {m.label}
                   </p>
-                  <p className="text-xl font-extrabold text-slate-800 dark:text-white">
-                    {s.value}
+                  <p className="text-2xl font-extrabold text-slate-800 dark:text-white">
+                    {m.total}
                   </p>
-                  <p className={`text-[9px] mt-1 ${s.subColor}`}>{s.sub}</p>
-                  <button className="text-[9px] text-blue-500 hover:underline mt-1.5">
-                    {s.link} →
-                  </button>
-                </div>
+                  <p className="text-[11px] mt-1 text-emerald-600 dark:text-emerald-400">
+                    +{m.thisMonth} this month
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    {m.drafts} {m.drafts === 1 ? "draft" : "drafts"} open
+                  </p>
+                </Link>
               ))}
             </div>
 
-            {/* ── Leading Indicators + Attention Required ────────────── */}
+            {/* ── Activity trend + Attention Required ─────────────────── */}
             <div className="grid grid-cols-1 xl:grid-cols-[1fr_300px] gap-6">
-              {/* Leading Indicators chart */}
+              {/* Activity trend */}
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-5">
                 <p className="text-sm font-bold text-slate-700 dark:text-white mb-4">
-                  QHSE Leading Indicators{" "}
+                  QHSE Activity Trend{" "}
                   <span className="text-slate-400 font-normal text-xs">
                     (Last 6 Months)
                   </span>
                 </p>
                 <ResponsiveContainer width="100%" height={260}>
-                  <LineChart data={leadingIndicatorsData}>
+                  <LineChart data={trend}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                     <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
                     <Tooltip />
                     <Legend wrapperStyle={{ fontSize: 11 }} />
                     <Line
@@ -348,8 +390,8 @@ export default function HomeDashboard() {
                     />
                     <Line
                       type="monotone"
-                      dataKey="toolboxTalks"
-                      name="Toolbox Talks"
+                      dataKey="safetyMeetings"
+                      name="Safety Meetings"
                       stroke="#22c55e"
                       strokeWidth={2}
                       dot={{ r: 3 }}
@@ -364,331 +406,99 @@ export default function HomeDashboard() {
                     />
                   </LineChart>
                 </ResponsiveContainer>
+                <Link
+                  href="/analytics"
+                  className="inline-block text-xs text-blue-500 hover:underline mt-3"
+                >
+                  Open Project Analytics →
+                </Link>
               </div>
 
               {/* Attention Required */}
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-5">
-                <div className="flex items-center justify-between mb-4">
-                  <p className="text-sm font-bold text-slate-700 dark:text-white">
-                    Attention Required
+                <p className="text-sm font-bold text-slate-700 dark:text-white mb-4">
+                  Attention Required
+                </p>
+                {attentionTotal === 0 ? (
+                  <p className="text-xs text-slate-400 py-6 text-center">
+                    ✅ Nothing waiting. All records are completed.
                   </p>
-                  <button className="text-xs text-blue-500 hover:underline">
-                    View all
-                  </button>
-                </div>
-                <div className="space-y-3">
-                  {attentionRequired.map((a) => (
-                    <div
-                      key={a.label}
-                      className="flex items-center justify-between"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="text-base">{a.icon}</span>
-                        <div>
-                          <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                            {a.label}
-                          </p>
-                          {a.sub && (
-                            <p className="text-[10px] text-slate-400">
-                              {a.sub}
+                ) : (
+                  <div className="space-y-3">
+                    {attention
+                      .filter((a) => a.value > 0)
+                      .map((a) => (
+                        <Link
+                          key={a.label}
+                          href={a.href}
+                          className="flex items-center justify-between gap-3 rounded-lg -mx-2 px-2 py-1 hover:bg-slate-50 dark:hover:bg-slate-800"
+                        >
+                          <div>
+                            <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                              {a.label}
                             </p>
-                          )}
-                        </div>
-                      </div>
-                      <span className={`text-sm font-bold ${a.color}`}>
-                        {a.value}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                            <p className="text-[10px] text-slate-400">{a.sub}</p>
+                          </div>
+                          <span className={`text-sm font-bold ${TONE_COLOR[a.tone]}`}>
+                            {a.value}
+                          </span>
+                        </Link>
+                      ))}
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* ── Risk Overview + Safety Trend + Corrective Actions ────── */}
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-              {/* Risk & Critical Controls Overview */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-5">
-                <p className="text-sm font-bold text-slate-700 dark:text-white mb-4">
-                  Risk & Critical Controls Overview
+            {/* ── Recent QHSE Activity — latest changes, each a link ───── */}
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-5">
+              <p className="text-sm font-bold text-slate-700 dark:text-white mb-4">
+                Recent QHSE Activity
+              </p>
+              {recent.length === 0 ? (
+                <p className="text-xs text-slate-400 py-6 text-center">
+                  No records yet.
                 </p>
-                <div className="flex items-center gap-4">
-                  <div className="relative w-28 h-28 shrink-0">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={riskOverview}
-                          dataKey="value"
-                          nameKey="name"
-                          innerRadius={34}
-                          outerRadius={54}
-                          paddingAngle={2}
-                        >
-                          {riskOverview.map((entry) => (
-                            <Cell key={entry.name} fill={entry.color} />
-                          ))}
-                        </Pie>
-                      </PieChart>
-                    </ResponsiveContainer>
-                    <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      <p className="text-lg font-extrabold text-slate-800 dark:text-white">
-                        {riskOverview.reduce((sum, r) => sum + r.value, 0)}
-                      </p>
-                      <p className="text-[8px] text-slate-400">Total</p>
-                    </div>
-                  </div>
-                  <div className="space-y-1.5 flex-1">
-                    {riskOverview.map((r) => (
-                      <div
-                        key={r.name}
-                        className="flex items-center justify-between text-xs"
-                      >
-                        <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                          <span
-                            className="w-2 h-2 rounded-full"
-                            style={{ background: r.color }}
-                          />
-                          {r.name}
-                        </span>
-                        <span className="font-medium text-slate-700 dark:text-slate-200">
-                          {r.value}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
-                  <p className="text-[10px] uppercase text-slate-400 mb-2 font-medium">
-                    Top Risk Categories
-                  </p>
-                  {topRiskCategories.map((c) => (
-                    <div
-                      key={c.name}
-                      className="flex items-center justify-between text-xs mb-1"
-                    >
-                      <span className="text-slate-600 dark:text-slate-300">
-                        {c.name}
-                      </span>
-                      <span className="font-medium text-slate-700 dark:text-slate-200">
-                        {c.value}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                <button className="text-xs text-blue-500 hover:underline mt-3">
-                  View risk register →
-                </button>
-              </div>
-
-              {/* Safety Reporting Trend */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-5">
-                <p className="text-sm font-bold text-slate-700 dark:text-white mb-4">
-                  Safety Reporting Trend{" "}
-                  <span className="text-slate-400 font-normal text-xs">
-                    (Last 6 Months)
-                  </span>
-                </p>
-                <ResponsiveContainer width="100%" height={200}>
-                  <BarChart data={safetyReportingTrend}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis dataKey="month" tick={{ fontSize: 10 }} />
-                    <YAxis tick={{ fontSize: 10 }} />
-                    <Tooltip />
-                    <Bar
-                      dataKey="positiveSafety"
-                      name="Positive Safety"
-                      stackId="a"
-                      fill="#22c55e"
-                    />
-                    <Bar
-                      dataKey="improvement"
-                      name="Improvement"
-                      stackId="a"
-                      fill="#a855f7"
-                    />
-                    <Bar
-                      dataKey="unsafeCondition"
-                      name="Unsafe Condition"
-                      stackId="a"
-                      fill="#f97316"
-                    />
-                    <Bar
-                      dataKey="nearMiss"
-                      name="Near Miss"
-                      stackId="a"
-                      fill="#eab308"
-                    />
-                    <Bar
-                      dataKey="stopWork"
-                      name="Stop Work"
-                      stackId="a"
-                      fill="#ef4444"
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-                <div className="flex flex-wrap gap-2 mt-3 text-[9px] text-slate-500">
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-green-500" />
-                    Positive Safety
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-purple-500" />
-                    Improvement
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-orange-500" />
-                    Unsafe Condition
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-yellow-500" />
-                    Near Miss
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-red-500" />
-                    Stop Work
-                  </span>
-                </div>
-              </div>
-
-              {/* Corrective Actions Status */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-5">
-                <p className="text-sm font-bold text-slate-700 dark:text-white mb-4">
-                  Corrective Actions Status
-                </p>
-                <div className="flex items-center gap-4">
-                  <div className="relative w-28 h-28 shrink-0">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={correctiveActionsStatus}
-                          dataKey="value"
-                          nameKey="name"
-                          innerRadius={34}
-                          outerRadius={54}
-                          paddingAngle={2}
-                        >
-                          {correctiveActionsStatus.map((entry) => (
-                            <Cell key={entry.name} fill={entry.color} />
-                          ))}
-                        </Pie>
-                      </PieChart>
-                    </ResponsiveContainer>
-                    <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      <p className="text-base font-extrabold text-emerald-600">
-                        {correctiveActionsClosedPercent}%
-                      </p>
-                      <p className="text-[8px] text-slate-400">Closed</p>
-                    </div>
-                  </div>
-                  <div className="space-y-1.5 flex-1">
-                    {correctiveActionsStatus.map((c) => {
-                      const total = correctiveActionsStatus.reduce(
-                        (sum, x) => sum + x.value,
-                        0,
-                      );
-                      const pct = Math.round((c.value / total) * 100);
-                      return (
-                        <div
-                          key={c.name}
-                          className="flex items-center justify-between text-xs"
-                        >
-                          <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                            <span
-                              className="w-2 h-2 rounded-full"
-                              style={{ background: c.color }}
-                            />
-                            {c.name}
-                          </span>
-                          <span className="font-medium text-slate-700 dark:text-slate-200">
-                            {c.value} ({pct}%)
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-                <button className="text-xs text-blue-500 hover:underline mt-4">
-                  View all actions →
-                </button>
-              </div>
-            </div>
-
-            {/* ── IOGP Life-Saving Rules + Recent Activity ─────────────── */}
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-              {/* IOGP Life-Saving Rules */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-5">
-                <p className="text-sm font-bold text-slate-700 dark:text-white mb-4">
-                  IOGP Life-Saving Rules – Related Observations{" "}
-                  <span className="text-slate-400 font-normal text-xs">
-                    (Last 30 Days)
-                  </span>
-                </p>
-                <div className="grid grid-cols-4 sm:grid-cols-7 gap-3">
-                  {lifeSavingRulesStats.map((rule) => (
-                    <div
-                      key={rule.label}
-                      className="flex flex-col items-center text-center gap-1"
-                    >
-                      <div className="w-9 h-9 rounded-full border border-slate-200 dark:border-slate-700 flex items-center justify-center text-base">
-                        {rule.icon}
-                      </div>
-                      <p className="text-[8px] text-slate-500 leading-tight">
-                        {rule.label}
-                      </p>
-                      <p className="text-sm font-bold text-slate-700 dark:text-white">
-                        {rule.value}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-                <button className="text-xs text-blue-500 hover:underline mt-4">
-                  View all related observations →
-                </button>
-              </div>
-
-              {/* Recent QHSE Activity */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-5">
-                <div className="flex items-center justify-between mb-4">
-                  <p className="text-sm font-bold text-slate-700 dark:text-white">
-                    Recent QHSE Activity
-                  </p>
-                  <button className="text-xs text-blue-500 hover:underline">
-                    View all activity
-                  </button>
-                </div>
+              ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="text-left text-slate-400 border-b border-slate-100 dark:border-slate-800">
-                        <th className="py-2 pr-3 font-medium">Date / Time</th>
+                        <th className="py-2 pr-3 font-medium">Last change</th>
                         <th className="py-2 pr-3 font-medium">Module</th>
-                        <th className="py-2 pr-3 font-medium">Activity</th>
-                        <th className="py-2 pr-3 font-medium">Location</th>
+                        <th className="py-2 pr-3 font-medium">Record</th>
+                        <th className="py-2 pr-3 font-medium">Vessel</th>
                         <th className="py-2 font-medium">Status</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {recentActivity.map((a, i) => (
+                      {recent.map((a) => (
                         <tr
-                          key={i}
+                          key={a.id}
                           className="border-b border-slate-50 dark:border-slate-800/50"
                         >
                           <td className="py-2 pr-3 text-slate-500 whitespace-nowrap">
-                            {a.date}
+                            <time dateTime={a.date}>{formatDateTime(a.date, local)}</time>
                           </td>
                           <td className="py-2 pr-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">
                             {a.module}
                           </td>
-                          <td className="py-2 pr-3 text-slate-600 dark:text-slate-300">
-                            {a.activity}
+                          <td className="py-2 pr-3 max-w-72 truncate">
+                            <Link
+                              href={a.href}
+                              title={a.title}
+                              className="text-blue-600 dark:text-blue-400 hover:underline"
+                            >
+                              {a.title}
+                            </Link>
                           </td>
                           <td className="py-2 pr-3 text-slate-500 whitespace-nowrap">
-                            {a.location}
+                            {a.vessel ?? "—"}
                           </td>
                           <td className="py-2">
                             <span
-                              className={`text-[10px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap ${a.statusColor}`}
+                              className={`text-[10px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap ${STATE_BADGE[a.state] ?? STATE_BADGE.TEMPLATE}`}
                             >
-                              {a.status}
+                              {a.state === "CLOSED_OUT" ? "CLOSED-OUT" : a.state}
                             </span>
                           </td>
                         </tr>
@@ -696,15 +506,15 @@ export default function HomeDashboard() {
                     </tbody>
                   </table>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         </div>
 
         {/* ── Footer ────────────────────────────────────────────────────── */}
         <div className="flex items-center justify-between flex-wrap gap-2 text-[10px] text-slate-400 pt-6 mt-6 border-t border-slate-100 dark:border-slate-800">
-          <span>🔄 Data is refreshed every 15 minutes</span>
-          <span>All times shown in UTC</span>
+          <span>🔄 Live data from the database</span>
+          <span>All times shown in your device&apos;s local time</span>
           <span>
             © 2026 MMI-QHSE Management System | Version 2.5.0 | ISM Compliant
           </span>
