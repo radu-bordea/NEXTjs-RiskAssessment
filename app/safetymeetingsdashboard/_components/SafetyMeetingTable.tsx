@@ -458,7 +458,7 @@ export default function SafetyMeetingTable({
             <DialogTitle>Safety Manual</DialogTitle>
           </DialogHeader>
           <iframe
-            src="https://3ndlujwykffozodt.public.blob.vercel-storage.com/manual.pdf"
+            src="https://f5xhks5kgakh8uow.public.blob.vercel-storage.com/manual.pdf"
             className="w-full flex-1 rounded-lg border border-blue-200"
             title="Safety Manual"
           />

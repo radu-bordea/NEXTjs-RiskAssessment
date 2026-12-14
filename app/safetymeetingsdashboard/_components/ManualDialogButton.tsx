@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dialog"
 
 // Paste the same Blob URL you use in SafetyMeetingTable.tsx
-const MANUAL_URL = "https://3ndlujwykffozodt.public.blob.vercel-storage.com/manual.pdf"
+const MANUAL_URL = "https://f5xhks5kgakh8uow.public.blob.vercel-storage.com/manual.pdf"
 
 /**
  * ManualDialogButton — a button that opens the Safety Manual PDF

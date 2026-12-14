@@ -701,7 +701,7 @@ export default function RiskTable({
             <DialogTitle>Risk Assessment Manual</DialogTitle>
           </DialogHeader>
           <iframe
-            src="https://3ndlujwykffozodt.public.blob.vercel-storage.com/risk-manual.pdf"
+            src="https://f5xhks5kgakh8uow.public.blob.vercel-storage.com/risk-manual.pdf"
             className="w-full flex-1 rounded-lg border border-[#A8D5B5]"
             title="Risk Assessment Manual"
           />
