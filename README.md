@@ -54,3 +54,4 @@
 # remarks
 - for safety meetings Project Survey = Project Voyage
 - Deployed by MarineQHSE
+- Deployed after ativity logs addition
