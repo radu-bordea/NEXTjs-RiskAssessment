@@ -5,6 +5,7 @@ import { redirect } from "next/navigation"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import prisma from "@/lib/prisma"
+import { logActivity } from "@/lib/activityLog"
 import { canAccessRecord } from "@/lib/recordAccess"
 import { sendWorkPermitNotification } from "@/lib/email/workPermitNotifications"
 import type { JsonObject } from "@/lib/workPermitForm"
@@ -121,6 +122,15 @@ export async function closeOutWorkPermit(
       action: "Permit Closed Out",
       permit: { ...permit, type: permit.type, state: "CLOSED_OUT" },
       actorName: user.name ?? user.email,
+    })
+
+    await logActivity({
+      user,
+      module: "WORK_PERMIT",
+      action: "CLOSED_OUT",
+      recordType: "Work Permit",
+      recordId: permit.id,
+      recordLabel: `${permit.permitNo} · ${permit.name}`,
     })
 
     revalidatePath("/workpermitsdashboard")

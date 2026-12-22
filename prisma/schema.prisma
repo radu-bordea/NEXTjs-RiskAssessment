@@ -31,6 +31,8 @@ model User {
 
   workPermitsCreated WorkPermit[] @relation("WorkPermitCreatedBy")
   workPermitsClosed  WorkPermit[] @relation("WorkPermitClosedBy")
+
+  activityLogs ActivityLog[] @relation("ActivityLogUser")
 }
 
 model Risk {
@@ -421,4 +423,54 @@ model WorkPermit {
   @@index([createdById])
   @@index([issueDate])
   @@index([projectVoyage])
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Activity Log — one row per action in any module (page: /activitylog)
+//  - written by the server actions through lib/activityLog.ts
+//  - user name and record name are COPIED in, so the history stays
+//    readable after a record is deleted
+//  - imported = rebuilt from existing records (scripts/backfill-activity-log.sql)
+// ═══════════════════════════════════════════════════════════════════
+
+enum ActivityModule {
+  RISK
+  OBSERVATION
+  SAFETY_MEETING
+  WORK_PERMIT
+}
+
+enum ActivityAction {
+  CREATED
+  DRAFT_CREATED
+  DRAFT_SAVED
+  COMPLETED
+  ISSUED
+  CLOSED_OUT
+  UPLOADED
+  EDITED
+  DELETED
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  // Who did it — userName is copied in (vessel / person name at that moment)
+  userId   String?
+  user     User?   @relation("ActivityLogUser", fields: [userId], references: [id], onDelete: SetNull)
+  userName String
+
+  module ActivityModule
+  action ActivityAction
+
+  // What — e.g. "Risk Assessment" + "RA-N-040_2026-11-02_COMPLETED_1"
+  recordType  String
+  recordId    String?
+  recordLabel String
+
+  imported Boolean @default(false)
+
+  @@index([createdAt])
+  @@index([userId])
 }

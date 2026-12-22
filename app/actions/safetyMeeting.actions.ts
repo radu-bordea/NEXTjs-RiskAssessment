@@ -4,6 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { logActivity } from "@/lib/activityLog";
 import {
   safetyMeetingSchema,
   safetyMeetingDraftSchema,
@@ -90,6 +91,15 @@ export async function createSafetyMeeting(data: SafetyMeetingFormValues) {
         state: meeting.state,
       },
       actorName: user.name ?? user.email,
+    });
+
+    await logActivity({
+      user,
+      module: "SAFETY_MEETING",
+      action: "COMPLETED",
+      recordType: "Safety Meeting",
+      recordId: meeting.id,
+      recordLabel: meeting.activityTask || meeting.projectSurvey,
     });
 
     revalidatePath("/safetymeetingsdashboard");
@@ -179,6 +189,15 @@ export async function saveSafetyMeetingDraft(
         state: meeting.state,
       },
       actorName: user.name ?? user.email,
+    });
+
+    await logActivity({
+      user,
+      module: "SAFETY_MEETING",
+      action: "DRAFT_CREATED",
+      recordType: "Safety Meeting",
+      recordId: meeting.id,
+      recordLabel: meeting.activityTask || meeting.projectSurvey,
     });
 
     revalidatePath("/safetymeetingsdashboard");
@@ -299,6 +318,15 @@ export async function updateSafetyMeeting(
       });
     }
 
+    await logActivity({
+      user,
+      module: "SAFETY_MEETING",
+      action: submitAsCompleted ? "COMPLETED" : "DRAFT_SAVED",
+      recordType: "Safety Meeting",
+      recordId: meeting.id,
+      recordLabel: meeting.activityTask || meeting.projectSurvey,
+    });
+
     revalidatePath("/safetymeetingsdashboard");
     return { success: true, id: meeting.id };
   } catch (error) {
@@ -327,6 +355,7 @@ export async function deleteSafetyMeeting(id: string) {
 
     if (user.role === "ADMIN" || user.role === "MANAGER") {
       await prisma.safetyMeeting.delete({ where: { id } });
+      await logActivity({ user, module: "SAFETY_MEETING", action: "DELETED", recordType: "Safety Meeting", recordId: existing.id, recordLabel: existing.activityTask || existing.projectSurvey });
       revalidatePath("/safetymeetingsdashboard");
       return { success: true };
     }
@@ -340,6 +369,7 @@ export async function deleteSafetyMeeting(id: string) {
     }
 
     await prisma.safetyMeeting.delete({ where: { id } });
+    await logActivity({ user, module: "SAFETY_MEETING", action: "DELETED", recordType: "Safety Meeting", recordId: existing.id, recordLabel: existing.activityTask || existing.projectSurvey });
     revalidatePath("/safetymeetingsdashboard");
     return { success: true };
   } catch (error) {

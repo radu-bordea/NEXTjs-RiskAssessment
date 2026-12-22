@@ -4,6 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { logActivity } from "@/lib/activityLog";
 import {
   observationSchema,
   observationDraftSchema,
@@ -140,6 +141,15 @@ export async function createObservation(data: ObservationFormValues) {
         state: observation.state,
       },
       actorName: user.name ?? user.email,
+    });
+
+    await logActivity({
+      user,
+      module: "OBSERVATION",
+      action: "COMPLETED",
+      recordType: "Observation Card",
+      recordId: observation.id,
+      recordLabel: observation.title,
     });
 
     revalidatePath("/observationdashboard");
@@ -283,6 +293,15 @@ export async function saveObservationDraft(
       actorName: user.name ?? user.email,
     });
 
+    await logActivity({
+      user,
+      module: "OBSERVATION",
+      action: "DRAFT_CREATED",
+      recordType: "Observation Card",
+      recordId: observation.id,
+      recordLabel: observation.title,
+    });
+
     revalidatePath("/observationdashboard");
     return { success: true, id: observation.id };
   } catch (error) {
@@ -315,6 +334,7 @@ export async function deleteObservation(id: string) {
     // ADMIN and MANAGER can delete anything
     if (user.role === "ADMIN" || user.role === "MANAGER") {
       await prisma.observation.delete({ where: { id } });
+      await logActivity({ user, module: "OBSERVATION", action: "DELETED", recordType: "Observation Card", recordId: existing.id, recordLabel: existing.title });
       revalidatePath("/observationdashboard");
       return { success: true };
     }
@@ -329,6 +349,7 @@ export async function deleteObservation(id: string) {
     }
 
     await prisma.observation.delete({ where: { id } });
+    await logActivity({ user, module: "OBSERVATION", action: "DELETED", recordType: "Observation Card", recordId: existing.id, recordLabel: existing.title });
     revalidatePath("/observationdashboard");
     return { success: true };
   } catch (error) {
@@ -482,6 +503,15 @@ export async function updateObservation(
         actorName: user.name ?? user.email,
       });
     }
+
+    await logActivity({
+      user,
+      module: "OBSERVATION",
+      action: submitAsCompleted ? "COMPLETED" : "DRAFT_SAVED",
+      recordType: "Observation Card",
+      recordId: observation.id,
+      recordLabel: observation.title,
+    });
 
     revalidatePath("/observationdashboard");
     return { success: true, id: observation.id };

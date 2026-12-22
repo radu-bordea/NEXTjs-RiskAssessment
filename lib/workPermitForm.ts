@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache"
 import prisma from "@/lib/prisma"
+import { logActivity, type ActivityActionKey } from "@/lib/activityLog"
 import { canAccessRecord } from "@/lib/recordAccess"
 import { nextPermitNo, isDuplicatePermitNo } from "@/lib/workPermitNumber"
 import { emailActionFor, sendWorkPermitNotification } from "@/lib/email/workPermitNotifications"
@@ -218,6 +219,18 @@ async function updateFormWorkPermit(
   return { ok: true, permit, previous: existing.state }
 }
 
+// ─── Activity Log ────────────────────────────────────────────────────────────
+
+/** What happened, from the state before (null = new permit) and after saving */
+function logActionFor(previous: FormPermitState | null, next: FormPermitState): ActivityActionKey {
+  if (previous === null || previous === "DRAFT") {
+    if (next === "DRAFT") return previous === null ? "DRAFT_CREATED" : "DRAFT_SAVED"
+    return next === "COMPLETED" ? "ISSUED" : "CLOSED_OUT"
+  }
+  if (previous === "COMPLETED" && next === "CLOSED_OUT") return "CLOSED_OUT"
+  return "EDITED" // Admin correction of an issued / closed-out permit
+}
+
 // ─── Create OR update (what the actions call) ────────────────────────────────
 
 /**
@@ -247,6 +260,15 @@ export async function saveFormWorkPermit(
     if (action) {
       await sendWorkPermitNotification({ action, permit, actorName: user.name ?? user.email })
     }
+
+    await logActivity({
+      user,
+      module: "WORK_PERMIT",
+      action: logActionFor(previous, permit.state),
+      recordType: "Work Permit",
+      recordId: permit.id,
+      recordLabel: `${permit.permitNo} · ${permit.name}`,
+    })
 
     revalidatePath(DASHBOARD)
     revalidatePath(`${DASHBOARD}/${permit.id}`)

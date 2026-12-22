@@ -5,6 +5,7 @@ import { redirect } from "next/navigation"
 import { revalidatePath } from "next/cache"
 import { del } from "@vercel/blob"
 import prisma from "@/lib/prisma"
+import { logActivity } from "@/lib/activityLog"
 import {
   manualWorkPermitSchema,
   type ManualWorkPermitInput,
@@ -103,6 +104,15 @@ export async function createManualWorkPermit(input: ManualWorkPermitInput) {
           action: "Permit Uploaded (PDF)",
           permit,
           actorName: user.name ?? user.email,
+        })
+
+        await logActivity({
+          user,
+          module: "WORK_PERMIT",
+          action: "UPLOADED",
+          recordType: "Work Permit",
+          recordId: permit.id,
+          recordLabel: `${permit.permitNo} · ${permit.name}`,
         })
 
         revalidatePath("/workpermitsdashboard")

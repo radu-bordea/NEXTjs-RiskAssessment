@@ -4,6 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { logActivity } from "@/lib/activityLog";
 import { put, del } from "@vercel/blob";
 import { toolboxTalkCardSchema } from "@/lib/validations/safetyMeeting.schema";
 import { TOOLBOX_DEPARTMENTS } from "@/lib/toolboxDepartments";
@@ -103,6 +104,15 @@ export async function createToolboxTalkCard(formData: FormData) {
       },
     });
 
+    await logActivity({
+      user,
+      module: "SAFETY_MEETING",
+      action: "CREATED",
+      recordType: "Toolbox Talk Card",
+      recordId: card.id,
+      recordLabel: `${card.code} · ${card.title}`,
+    });
+
     revalidatePath("/safetymeetingsdashboard");
     return { success: true, id: card.id };
   } catch (error) {
@@ -161,6 +171,14 @@ export async function deleteToolboxTalkCard(id: string) {
 
     // 1. Delete the card from the database
     await prisma.toolboxTalkCard.delete({ where: { id } });
+    await logActivity({
+      user,
+      module: "SAFETY_MEETING",
+      action: "DELETED",
+      recordType: "Toolbox Talk Card",
+      recordId: card.id,
+      recordLabel: `${card.code} · ${card.title}`,
+    });
 
     // 2. Delete its picture from Vercel Blob (if it has one)
     if (card.imageUrl) {

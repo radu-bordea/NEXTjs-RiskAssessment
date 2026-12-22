@@ -11,6 +11,7 @@ import {
 } from "@/lib/validations/risk.schema";
 import { sendRiskNotification } from "@/lib/email/riskNotifications";
 import { canViewRisk, canChangeOwnRisk } from "@/lib/riskAccess";
+import { logActivity } from "@/lib/activityLog";
 
 export async function createRisk(data: RiskFormValues) {
   const { userId } = await auth();
@@ -104,6 +105,15 @@ export async function createRisk(data: RiskFormValues) {
       ownerId: risk.createdById,
       actorName: user.name ?? user.email,
       actorId: userId,
+    });
+
+    await logActivity({
+      user,
+      module: "RISK",
+      action: "CREATED",
+      recordType: "Risk Template",
+      recordId: risk.id,
+      recordLabel: risk.ref,
     });
 
     return { success: true, id: risk.id };
@@ -227,6 +237,15 @@ export async function updateTemplate(id: string, data: RiskFormValues) {
       },
     });
 
+    await logActivity({
+      user,
+      module: "RISK",
+      action: "EDITED",
+      recordType: "Risk Template",
+      recordId: risk.id,
+      recordLabel: risk.ref,
+    });
+
     return { success: true, id: risk.id };
   } catch (error) {
     console.error("updateTemplate error:", error);
@@ -344,6 +363,15 @@ export async function createDraftFromTemplate(templateId: string) {
 
     // Revalidate dashboard so new draft appears immediately
     revalidatePath("/dashboard");
+    await logActivity({
+      user,
+      module: "RISK",
+      action: "DRAFT_CREATED",
+      recordType: "Risk Assessment",
+      recordId: draft.id,
+      recordLabel: draft.ref,
+    });
+
     return { success: true, id: draft.id };
   } catch (error) {
     console.error("createDraftFromTemplate error:", error);
@@ -468,6 +496,15 @@ export async function submitDraft(id: string, data: RiskFormValues) {
       actorId: userId,
     });
 
+    await logActivity({
+      user,
+      module: "RISK",
+      action: "COMPLETED",
+      recordType: "Risk Assessment",
+      recordId: risk.id,
+      recordLabel: risk.ref,
+    });
+
     return { success: true, id: risk.id };
   } catch (error) {
     console.error("submitDraft error:", error);
@@ -521,6 +558,16 @@ export async function deleteRisk(id: string) {
 
     // 6. Cascade handles all related records automatically
     await prisma.risk.delete({ where: { id } });
+
+    await logActivity({
+      user,
+      module: "RISK",
+      action: "DELETED",
+      recordType: existing.state === "TEMPLATE" ? "Risk Template" : "Risk Assessment",
+      recordId: existing.id,
+      recordLabel: existing.ref,
+    });
+
     return { success: true };
   } catch (error) {
     console.error("deleteRisk error:", error);
@@ -634,6 +681,15 @@ export async function updateRisk(id: string, data: RiskFormValues) {
       },
     });
 
+    await logActivity({
+      user,
+      module: "RISK",
+      action: "DRAFT_SAVED",
+      recordType: "Risk Assessment",
+      recordId: risk.id,
+      recordLabel: risk.ref,
+    });
+
     return { success: true, id: risk.id };
   } catch (error) {
     console.error("updateRisk error:", error);
@@ -702,6 +758,15 @@ export async function updateCompleted(
         reviewDate: reviewDate ?? null,
         stateUpdatedById: userId,
       },
+    });
+
+    await logActivity({
+      user,
+      module: "RISK",
+      action: "EDITED",
+      recordType: "Risk Assessment",
+      recordId: existing.id,
+      recordLabel: refToSave,
     });
 
     return { success: true };

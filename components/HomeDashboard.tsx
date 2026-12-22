@@ -458,12 +458,20 @@ export default function HomeDashboard({ data }: { data: HomeDashboardData }) {
 
             {/* ── Recent QHSE Activity — latest changes, each a link ───── */}
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-5">
-              <p className="text-sm font-bold text-slate-700 dark:text-white mb-4">
-                Recent QHSE Activity{" "}
-                <span className="text-slate-400 font-normal text-xs">
-                  (Last 8 changes, all modules)
-                </span>
-              </p>
+              <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+                <p className="text-sm font-bold text-slate-700 dark:text-white">
+                  Recent QHSE Activity{" "}
+                  <span className="text-slate-400 font-normal text-xs">
+                    (Last 8 changes, all modules)
+                  </span>
+                </p>
+                <Link
+                  href="/activitylog"
+                  className="text-xs px-3 py-1.5 rounded-lg bg-slate-800 text-white hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 transition-colors font-medium whitespace-nowrap"
+                >
+                  📜 View full history log →
+                </Link>
+              </div>
               {recent.length === 0 ? (
                 <p className="text-xs text-slate-400 py-6 text-center">
                   No records yet.
